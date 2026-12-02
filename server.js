@@ -1,5 +1,5 @@
 const express = require('express');
-const { default: makeWASocket, DisconnectReason, Browsers, BufferJSON, initAuthCreds, proto } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, DisconnectReason, Browsers, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, proto } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const path = require('path');
 const crypto = require('crypto');
@@ -192,7 +192,9 @@ async function startWA(id) {
     s.starting = true;
     try {
         const { state, saveCreds } = await useDBAuthState(id);
+        const { version } = await fetchLatestBaileysVersion();
         const sock = makeWASocket({
+            version,
             auth: state,
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
@@ -205,7 +207,7 @@ async function startWA(id) {
             if (u.connection === 'open') { s.connected = true; console.log('WA connected', id.slice(0, 8)); }
             if (u.connection === 'close') {
                 s.connected = false; s.starting = false;
-                const code = u.lastDisconnect?.error?.output?.statusCode;
+                const code = u.lastDisconnect?.error?.output?.statusCode; s.lastCloseCode = code;
                 console.log('WA closed', id.slice(0, 8), code);
                 if (code === DisconnectReason.loggedOut) {
                     s.sock = null;
@@ -277,6 +279,7 @@ app.post('/api/pair', async (req, res) => {
         await kvWipeAuth(id);
         s = await startWA(id);
         await sleep(3000);
+        if (!s.sock) throw new Error('WA socket closed before pairing (code: ' + (s.lastCloseCode || 'unknown') + ')');
         const code = await s.sock.requestPairingCode(phone);
         res.json({ code });
     } catch (e) { res.status(500).json({ error: e.message }); }
