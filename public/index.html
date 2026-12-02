@@ -846,7 +846,7 @@ async function pairWhatsApp() {
     try {
         const res = await fetch('/api/pair', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ phone }) });
         const data = await res.json();
-        document.getElementById('pairDisplay').innerText = data.code ? data.code : "ERROR";
+        document.getElementById('pairDisplay').innerText = data.code ? data.code : (data && data.error ? data.error : 'ERROR');
     } catch(e) { document.getElementById('pairDisplay').innerText = "FAILED"; }
 }
 
