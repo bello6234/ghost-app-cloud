@@ -228,8 +228,16 @@ async function ensureWA(id, waitMs = 12000) {
     let s = sessions.get(id);
     if (s && s.connected) return s;
     const { state } = await useDBAuthState(id);
-    if (!state.creds || (!state.creds.me && !state.creds.registered)) return null;
-    s = await startWA(id);
+    if (!state.creds || (!state.creds.me && !state.creds.registered)) {
+        if (!s) { s = { sock: null, connected: false, starting: false }; sessions.set(id, s); }
+        s.lastError = 'No saved creds in Turso';
+        return null;
+    }
+    try { s = await startWA(id); } catch (e) {
+        if (!s) { s = { sock: null, connected: false, starting: false }; sessions.set(id, s); }
+        s.lastError = e.message || String(e);
+        throw e;
+    }
     const deadline = Date.now() + waitMs;
     while (Date.now() < deadline) {
         if (s && s.connected) return s;
@@ -272,8 +280,13 @@ app.post('/api/config', async (req, res) => {
 
 app.get('/api/status', (req, res) => {
     const s = sessions.get(req.deviceId);
-    if (!s || (!s.connected && !s.starting)) ensureWA(req.deviceId, 0).catch(() => {});
-    res.json({ connected: !!(s && s.connected) });
+    if (!s || (!s.connected && !s.starting)) ensureWA(req.deviceId, 0).catch(e => console.error('ensureWA error:', e.message));
+    res.json({
+        connected: !!(s && s.connected),
+        starting: !!(s && s.starting),
+        lastCloseCode: s ? (s.lastCloseCode || null) : null,
+        lastError: s ? (s.lastError || null) : null
+    });
 });
 
 app.get('/api/health', async (req, res) => {
