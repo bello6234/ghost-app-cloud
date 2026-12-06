@@ -924,6 +924,9 @@ loadData().then(() => {
                 const st = await res.json();
                 const waEl = document.getElementById('waStatus');
                 if (st.connected) { waEl.innerText = "● WA Ready"; waEl.className = "wa-status wa-online"; }
+                else if (st.starting) { waEl.innerText = "● WA Reconnecting..."; waEl.className = "wa-status wa-offline"; }
+                else if (st.lastCloseCode) { waEl.innerText = "● WA Closed (" + st.lastCloseCode + ")"; waEl.className = "wa-status wa-offline"; }
+                else if (st.lastError) { waEl.innerText = "● " + st.lastError; waEl.className = "wa-status wa-offline"; }
                 else { waEl.innerText = "● WA Not Linked"; waEl.className = "wa-status wa-offline"; }
             }
         } catch (e) {
