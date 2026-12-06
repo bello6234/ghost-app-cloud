@@ -1,5 +1,5 @@
 const express = require('express');
-const { default: makeWASocket, DisconnectReason, Browsers, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, proto } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, DisconnectReason, Browsers, fetchLatestBaileysVersion, fetchLatestWaWebVersion, BufferJSON, initAuthCreds, proto } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const path = require('path');
 const crypto = require('crypto');
@@ -192,7 +192,7 @@ async function startWA(id) {
     s.starting = true;
     try {
         const { state, saveCreds } = await useDBAuthState(id);
-        const { version } = await fetchLatestBaileysVersion();
+        const { version } = await fetchLatestWaWebVersion().catch(() => fetchLatestBaileysVersion());
         const sock = makeWASocket({
             version,
             auth: state,
