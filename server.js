@@ -223,9 +223,27 @@ async function startWA(id) {
     return s;
 }
 
+
+async function ensureWA(id, waitMs = 12000) {
+    let s = sessions.get(id);
+    if (s && s.connected) return s;
+    const { state } = await useDBAuthState(id);
+    if (!state.creds || (!state.creds.me && !state.creds.registered)) return null;
+    s = await startWA(id);
+    const deadline = Date.now() + waitMs;
+    while (Date.now() < deadline) {
+        if (s && s.connected) return s;
+        await sleep(500);
+    }
+    return s;
+}
+
 // ---------- API ----------
 app.get('/api/config', async (req, res) => {
-    try { res.json(await loadConfig(req.deviceId)); }
+    try {
+        ensureWA(req.deviceId, 0).catch(() => {});
+        res.json(await loadConfig(req.deviceId));
+    }
     catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -294,8 +312,9 @@ app.post('/api/unlink', async (req, res) => {
 });
 
 app.get('/api/groups', async (req, res) => {
-    const st = sessions.get(req.deviceId);
-    if (!st || !st.connected) return res.status(500).json({ error: 'WhatsApp not connected' });
+    let st = sessions.get(req.deviceId);
+    if (!st || !st.connected) st = await ensureWA(req.deviceId, 12000);
+    if (!st || !st.connected) return res.status(500).json({ error: 'WhatsApp not connected. Please link in Settings.' });
     try {
         const g = await st.sock.groupFetchAllParticipating();
         const list = Object.values(g).map(x => ({ id: x.id, name: x.subject || x.id }));
