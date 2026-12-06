@@ -325,8 +325,9 @@ app.get('/api/groups', async (req, res) => {
 
 app.post('/api/send', async (req, res) => {
     const id = req.deviceId;
-    const s = sessions.get(id);
-    if (!s || !s.connected) return res.status(500).json({ error: 'WhatsApp not connected' });
+    let s = sessions.get(id);
+    if (!s || !s.connected) s = await ensureWA(id, 12000);
+    if (!s || !s.connected) return res.status(500).json({ error: 'WhatsApp not connected. Please link in Settings.' });
     try {
         const cfg = await loadConfig(id);
         const mode = (req.body && req.body.target === 'work') ? 'work' : 'att';
