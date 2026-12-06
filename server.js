@@ -272,6 +272,7 @@ app.post('/api/config', async (req, res) => {
 
 app.get('/api/status', (req, res) => {
     const s = sessions.get(req.deviceId);
+    if (!s || (!s.connected && !s.starting)) ensureWA(req.deviceId, 0).catch(() => {});
     res.json({ connected: !!(s && s.connected) });
 });
 
